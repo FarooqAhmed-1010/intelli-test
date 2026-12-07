@@ -1,21 +1,23 @@
-import { useEffect, useState } from 'react';
-import axios from 'axios';
+import { Routes, Route, Navigate } from 'react-router-dom';
+import Login from './pages/Login';
+import Register from './pages/Register';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
+import Dashboard from './pages/Dashboard';
+import AdminDashboard from './pages/AdminDashboard';
 
 function App() {
-  const [health, setHealth] = useState('Checking...');
-
-  useEffect(() => {
-    axios
-      .get('http://localhost:5000/api/health')
-      .then((res) => setHealth(`Backend: ${res.data.status}, Database: ${res.data.database}`))
-      .catch(() => setHealth('Cannot reach backend'));
-  }, []);
-
   return (
-    <div style={{ padding: 40, fontFamily: 'sans-serif' }}>
-      <h1>Intelli Test</h1>
-      <p>{health}</p>
-    </div>
+    <Routes>
+      <Route path="/" element={<Navigate to="/login" />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password/:token" element={<ResetPassword />} />
+      <Route path="/student" element={<Dashboard />} />
+      <Route path="/teacher" element={<Dashboard />} />
+      <Route path="/admin" element={<AdminDashboard />} />
+    </Routes>
   );
 }
 
