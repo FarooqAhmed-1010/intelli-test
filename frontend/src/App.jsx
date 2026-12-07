@@ -5,6 +5,7 @@ import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import Dashboard from './pages/Dashboard';
 import AdminDashboard from './pages/AdminDashboard';
+import ProtectedRoute from './components/ProtectedRoute';
 
 function App() {
   return (
@@ -14,9 +15,19 @@ function App() {
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password/:token" element={<ResetPassword />} />
-      <Route path="/student" element={<Dashboard />} />
-      <Route path="/teacher" element={<Dashboard />} />
-      <Route path="/admin" element={<AdminDashboard />} />
+
+      <Route
+        path="/student"
+        element={<ProtectedRoute role="student"><Dashboard /></ProtectedRoute>}
+      />
+      <Route
+        path="/teacher"
+        element={<ProtectedRoute role="teacher"><Dashboard /></ProtectedRoute>}
+      />
+      <Route
+        path="/admin"
+        element={<ProtectedRoute role="admin"><AdminDashboard /></ProtectedRoute>}
+      />
     </Routes>
   );
 }
