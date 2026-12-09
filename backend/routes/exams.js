@@ -5,10 +5,13 @@ const { verifyToken, allowRoles } = require('../middleware/auth');
 const router = express.Router();
 router.use(verifyToken, allowRoles('teacher'));
 
-// start_time is returned as YYYY-MM-DDTHH:MM so the edit form can use it directly
+// start_time is returned as YYYY-MM-DDTHH:MM so the edit form can use it directly.
+// question_count and questions_marks show what is already selected for the exam.
 const COLUMNS = `id, title, subject, description,
   DATE_FORMAT(start_time, '%Y-%m-%dT%H:%i') AS start_time,
-  duration_minutes, total_marks, passing_marks, negative_marking, status, created_at`;
+  duration_minutes, total_marks, passing_marks, negative_marking, status, created_at,
+  (SELECT COUNT(*) FROM exam_questions eq WHERE eq.exam_id = exams.id) AS question_count,
+  (SELECT COALESCE(SUM(eq.marks), 0) FROM exam_questions eq WHERE eq.exam_id = exams.id) AS questions_marks`;
 
 const handle = (fn) => async (req, res) => {
   try {
@@ -118,7 +121,7 @@ router.put('/:id', handle(async (req, res) => {
   res.json({ message: 'Exam updated' });
 }));
 
-// Delete an exam (only while it is a draft)
+// Delete an exam (only while it is a draft). Its question links are removed automatically.
 router.delete('/:id', handle(async (req, res) => {
   const exam = await getOwned(req);
   if (!exam) return res.status(404).json({ message: 'Exam not found' });
@@ -130,10 +133,19 @@ router.delete('/:id', handle(async (req, res) => {
   res.json({ message: 'Exam deleted' });
 }));
 
-// Publish and unpublish
+// Publish: the exam needs questions, and their marks must add up to the total marks
 router.patch('/:id/publish', handle(async (req, res) => {
   const exam = await getOwned(req);
   if (!exam) return res.status(404).json({ message: 'Exam not found' });
+
+  if (Number(exam.question_count) === 0) {
+    return res.status(400).json({ message: 'Add questions to the exam before publishing it' });
+  }
+  if (Number(exam.questions_marks) !== Number(exam.total_marks)) {
+    return res.status(400).json({
+      message: `The selected questions add up to ${exam.questions_marks} marks, but the exam total is ${exam.total_marks}`,
+    });
+  }
 
   await pool.query(`UPDATE exams SET status = 'published' WHERE id = ?`, [req.params.id]);
   res.json({ message: 'Exam published' });
@@ -145,6 +157,94 @@ router.patch('/:id/unpublish', handle(async (req, res) => {
 
   await pool.query(`UPDATE exams SET status = 'draft' WHERE id = ?`, [req.params.id]);
   res.json({ message: 'Exam unpublished' });
+}));
+
+// The questions chosen for an exam, in order, with the marks each one carries
+router.get('/:id/questions', handle(async (req, res) => {
+  const exam = await getOwned(req);
+  if (!exam) return res.status(404).json({ message: 'Exam not found' });
+
+  const [rows] = await pool.query(
+    `SELECT q.id AS question_id, q.type, q.descriptive_style, q.subject, q.question_text,
+            q.option_a, q.option_b, q.option_c, q.option_d, q.correct_option, eq.marks
+     FROM exam_questions eq
+     JOIN questions q ON q.id = eq.question_id
+     WHERE eq.exam_id = ?
+     ORDER BY eq.position, eq.id`,
+    [req.params.id]
+  );
+  const questionsMarks = rows.reduce((sum, r) => sum + Number(r.marks), 0);
+  res.json({
+    exam_total_marks: exam.total_marks,
+    questions_marks: questionsMarks,
+    questions: rows,
+  });
+}));
+
+// Save the whole selection for an exam in one go (replaces the old selection)
+router.put('/:id/questions', handle(async (req, res) => {
+  const exam = await getOwned(req);
+  if (!exam) return res.status(404).json({ message: 'Exam not found' });
+  if (exam.status === 'published') {
+    return res.status(409).json({ message: 'Unpublish the exam before changing its questions' });
+  }
+
+  const list = req.body.questions;
+  if (!Array.isArray(list)) {
+    return res.status(400).json({ message: 'Send the questions as a list' });
+  }
+
+  const seen = new Set();
+  for (const item of list) {
+    const questionId = Number(item.question_id);
+    const marks = Number(item.marks);
+    if (!Number.isInteger(questionId) || questionId < 1) {
+      return res.status(400).json({ message: 'Invalid question in the list' });
+    }
+    if (!Number.isInteger(marks) || marks < 1 || marks > 100) {
+      return res.status(400).json({ message: 'Marks for each question must be a whole number from 1 to 100' });
+    }
+    if (seen.has(questionId)) {
+      return res.status(400).json({ message: 'A question can be added to an exam only once' });
+    }
+    seen.add(questionId);
+  }
+
+  if (list.length > 0) {
+    const ids = [...seen];
+    const [owned] = await pool.query(
+      'SELECT id FROM questions WHERE teacher_id = ? AND id IN (?)',
+      [req.user.id, ids]
+    );
+    if (owned.length !== ids.length) {
+      return res.status(400).json({ message: 'One or more questions were not found in your bank' });
+    }
+  }
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.query('DELETE FROM exam_questions WHERE exam_id = ?', [req.params.id]);
+    for (let i = 0; i < list.length; i++) {
+      await conn.query(
+        'INSERT INTO exam_questions (exam_id, question_id, marks, position) VALUES (?, ?, ?, ?)',
+        [req.params.id, Number(list[i].question_id), Number(list[i].marks), i + 1]
+      );
+    }
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+
+  const total = list.reduce((sum, item) => sum + Number(item.marks), 0);
+  res.json({
+    message: 'Exam questions saved',
+    question_count: list.length,
+    questions_marks: total,
+  });
 }));
 
 module.exports = router;
