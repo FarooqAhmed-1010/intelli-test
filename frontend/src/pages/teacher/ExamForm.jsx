@@ -60,12 +60,13 @@ export default function ExamForm() {
     try {
       if (editing) {
         await api.put(`/exams/${id}`, form);
+        navigate('/teacher/exams', { state: { message: 'Exam updated' } });
       } else {
-        await api.post('/exams', form);
+        const res = await api.post('/exams', form);
+        navigate(`/teacher/exams/${res.data.id}/questions`, {
+          state: { message: 'Exam created. Now choose its questions.' },
+        });
       }
-      navigate('/teacher/exams', {
-        state: { message: editing ? 'Exam updated' : 'Exam created as a draft' },
-      });
     } catch (err) {
       setError(err.response?.data?.message || 'Cannot reach the server');
     } finally {

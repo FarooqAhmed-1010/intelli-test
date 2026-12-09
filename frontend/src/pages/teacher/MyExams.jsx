@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useOutletContext } from 'react-router-dom';
-import { Plus, Pencil, Trash2, Send, Undo2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, Send, Undo2, ListChecks } from 'lucide-react';
 import api from '../../services/api';
 
 const formatDateTime = (value) =>
@@ -87,6 +87,7 @@ export default function MyExams() {
                 <th>Starts</th>
                 <th>Duration</th>
                 <th>Marks</th>
+                <th>Questions</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
@@ -102,9 +103,15 @@ export default function MyExams() {
                     <td>{formatDateTime(e.start_time)}</td>
                     <td>{e.duration_minutes} min</td>
                     <td>{e.total_marks} (pass {e.passing_marks})</td>
+                    <td>
+                      {e.question_count} ({Number(e.questions_marks)}/{e.total_marks})
+                    </td>
                     <td><span className={`tag tag-${e.status}`}>{e.status}</span></td>
                     <td>
                       <div className="row-actions">
+                        <Link to={`/teacher/exams/${e.id}/questions`} className="icon-btn">
+                          <ListChecks size={14} /> {published ? 'View Questions' : 'Questions'}
+                        </Link>
                         {published ? (
                           <button className="icon-btn" onClick={() => unpublish(e.id)}>
                             <Undo2 size={14} /> Unpublish
