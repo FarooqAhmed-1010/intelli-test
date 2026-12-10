@@ -433,3 +433,16 @@ body {
 .btn-publish { background: #2e7d32; }
 .btn-publish:hover { background: #43a047; }
 .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* ---------- Student profile ---------- */
+.profile-card {
+  background: #fff; border-radius: 12px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+  padding: 28px; max-width: 640px;
+}
+.profile-row {
+  display: flex; justify-content: space-between; gap: 16px; padding: 12px 0;
+  border-bottom: 1px solid #eef0f3; font-size: 15px;
+}
+.profile-row span { color: #6b7280; }
+.profile-row b { color: #111827; text-align: right; }
+.profile-note { margin-top: 16px; font-size: 13px; color: #6b7280; }

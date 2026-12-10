@@ -3,10 +3,10 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
-import Dashboard from './pages/Dashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import ProtectedRoute from './components/ProtectedRoute';
 import TeacherLayout from './components/TeacherLayout';
+import StudentLayout from './components/StudentLayout';
 import TeacherHome from './pages/teacher/TeacherHome';
 import MyExams from './pages/teacher/MyExams';
 import ExamForm from './pages/teacher/ExamForm';
@@ -14,6 +14,8 @@ import SelectQuestions from './pages/teacher/SelectQuestions';
 import QuestionBank from './pages/teacher/QuestionBank';
 import QuestionForm from './pages/teacher/QuestionForm';
 import ComingSoon from './pages/teacher/ComingSoon';
+import StudentHome from './pages/student/StudentHome';
+import StudentProfile from './pages/student/StudentProfile';
 
 function App() {
   return (
@@ -26,8 +28,12 @@ function App() {
 
       <Route
         path="/student"
-        element={<ProtectedRoute role="student"><Dashboard /></ProtectedRoute>}
-      />
+        element={<ProtectedRoute role="student"><StudentLayout /></ProtectedRoute>}
+      >
+        <Route index element={<StudentHome />} />
+        <Route path="profile" element={<StudentProfile />} />
+        <Route path=":section" element={<ComingSoon />} />
+      </Route>
 
       <Route
         path="/teacher"
