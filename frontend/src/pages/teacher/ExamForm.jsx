@@ -1,17 +1,25 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import api from '../../services/api';
+import { PROGRAMS, SEMESTERS } from '../../constants';
 
 const empty = {
   title: '',
   subject: '',
   description: '',
+  program: '',
+  semester: '',
   start_time: '',
+  close_time: '',
   duration_minutes: '',
   total_marks: '',
   passing_marks: '',
   negative_marking: '0',
 };
+
+const pad = (n) => String(n).padStart(2, '0');
+const toInput = (d) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
 export default function ExamForm() {
   const { id } = useParams();
@@ -33,7 +41,10 @@ export default function ExamForm() {
           title: e.title,
           subject: e.subject,
           description: e.description || '',
+          program: e.program || '',
+          semester: e.semester ? String(e.semester) : '',
           start_time: e.start_time,
+          close_time: e.close_time || '',
           duration_minutes: String(e.duration_minutes),
           total_marks: String(e.total_marks),
           passing_marks: String(e.passing_marks),
@@ -47,12 +58,26 @@ export default function ExamForm() {
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
+  // The earliest allowed closing time is the start time plus the duration
+  let minClose = '';
+  if (form.start_time && Number(form.duration_minutes) > 0) {
+    minClose = toInput(
+      new Date(new Date(form.start_time).getTime() + Number(form.duration_minutes) * 60000)
+    );
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
     if (Number(form.passing_marks) > Number(form.total_marks)) {
       setError('Passing marks cannot be more than total marks');
+      return;
+    }
+    if (minClose && form.close_time < minClose) {
+      setError(
+        `The closing time must be at least ${form.duration_minutes} minutes after the start time (the exam duration)`
+      );
       return;
     }
 
@@ -102,6 +127,26 @@ export default function ExamForm() {
               <input name="subject" placeholder="e.g. Databases" value={form.subject} onChange={handleChange} required />
             </div>
 
+            <div className="field">
+              <label>Program</label>
+              <select name="program" value={form.program} onChange={handleChange} required>
+                <option value="">Select program</option>
+                {PROGRAMS.map((p) => (
+                  <option key={p} value={p}>{p}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <label>Semester</label>
+              <select name="semester" value={form.semester} onChange={handleChange} required>
+                <option value="">Select semester</option>
+                {SEMESTERS.map((s) => (
+                  <option key={s} value={s}>Semester {s}</option>
+                ))}
+              </select>
+            </div>
+
             <div className="field full">
               <label>Description (optional)</label>
               <textarea name="description" rows="3" placeholder="Instructions or notes for students" value={form.description} onChange={handleChange} />
@@ -110,6 +155,23 @@ export default function ExamForm() {
             <div className="field">
               <label>Start Date and Time</label>
               <input type="datetime-local" name="start_time" value={form.start_time} onChange={handleChange} required />
+              <small>Nobody can open the exam before this time.</small>
+            </div>
+
+            <div className="field">
+              <label>Closing Date and Time</label>
+              <input
+                type="datetime-local"
+                name="close_time"
+                value={form.close_time}
+                min={minClose || undefined}
+                onChange={handleChange}
+                required
+              />
+              <small>
+                Nobody can open the exam after this time. Each student's own deadline is the earlier
+                of: the time they open it plus the duration, or this closing time.
+              </small>
             </div>
 
             <div className="field">
@@ -119,12 +181,12 @@ export default function ExamForm() {
 
             <div className="field">
               <label>Total Marks</label>
-              <input type="number" name="total_marks" min="1" placeholder="e.g. 50" value={form.total_marks} onChange={handleChange} required />
+              <input type="number" name="total_marks" min="1" placeholder="e.g. 20" value={form.total_marks} onChange={handleChange} required />
             </div>
 
             <div className="field">
               <label>Passing Marks</label>
-              <input type="number" name="passing_marks" min="0" placeholder="e.g. 25" value={form.passing_marks} onChange={handleChange} required />
+              <input type="number" name="passing_marks" min="0" placeholder="e.g. 10" value={form.passing_marks} onChange={handleChange} required />
             </div>
 
             <div className="field">

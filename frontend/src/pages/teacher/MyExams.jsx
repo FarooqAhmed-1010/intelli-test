@@ -4,10 +4,12 @@ import { Plus, Pencil, Trash2, Send, Undo2, ListChecks } from 'lucide-react';
 import api from '../../services/api';
 
 const formatDateTime = (value) =>
-  new Date(value).toLocaleString('en-GB', {
-    day: 'numeric', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-  });
+  value
+    ? new Date(value).toLocaleString('en-GB', {
+        day: 'numeric', month: 'short', year: 'numeric',
+        hour: '2-digit', minute: '2-digit',
+      })
+    : '-';
 
 export default function MyExams() {
   const { search } = useOutletContext();
@@ -84,7 +86,9 @@ export default function MyExams() {
                 <th>Sr#</th>
                 <th>Title</th>
                 <th>Subject</th>
+                <th>Class</th>
                 <th>Starts</th>
+                <th>Closes</th>
                 <th>Duration</th>
                 <th>Marks</th>
                 <th>Questions</th>
@@ -100,7 +104,9 @@ export default function MyExams() {
                     <td>{i + 1}</td>
                     <td>{e.title}</td>
                     <td>{e.subject}</td>
+                    <td>{e.program ? `${e.program} - Sem ${e.semester}` : '-'}</td>
                     <td>{formatDateTime(e.start_time)}</td>
+                    <td>{formatDateTime(e.close_time)}</td>
                     <td>{e.duration_minutes} min</td>
                     <td>{e.total_marks} (pass {e.passing_marks})</td>
                     <td>
