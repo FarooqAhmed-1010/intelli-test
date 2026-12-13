@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink, Outlet, Link, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { GraduationCap, LogOut, Menu, Search, ChevronDown, LayoutGrid } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -9,9 +9,13 @@ const initials = (name = '') =>
 export default function PortalLayout({ nav, quick, roleLabel }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [collapsed, setCollapsed] = useState(() => window.innerWidth < 900);
   const [search, setSearch] = useState('');
   const [quickOpen, setQuickOpen] = useState(false);
+
+  // While a student is taking an exam, the menus are hidden so there is nowhere to go
+  const focus = /^\/student\/exams\/\d+\/take$/.test(location.pathname);
 
   const handleLogout = () => {
     logout();
@@ -23,7 +27,7 @@ export default function PortalLayout({ nav, quick, roleLabel }) {
   };
 
   return (
-    <div className={`tl ${collapsed ? 'collapsed' : ''}`}>
+    <div className={`tl ${collapsed ? 'collapsed' : ''} ${focus ? 'focus' : ''}`}>
       <aside className="tl-sidebar">
         <div className="tl-brand">
           <GraduationCap size={30} />
