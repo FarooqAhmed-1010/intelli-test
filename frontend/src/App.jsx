@@ -16,6 +16,8 @@ import QuestionForm from './pages/teacher/QuestionForm';
 import ComingSoon from './pages/teacher/ComingSoon';
 import StudentHome from './pages/student/StudentHome';
 import StudentProfile from './pages/student/StudentProfile';
+import StudentExams from './pages/student/StudentExams';
+import TakeExam from './pages/student/TakeExam';
 
 function App() {
   return (
@@ -31,6 +33,8 @@ function App() {
         element={<ProtectedRoute role="student"><StudentLayout /></ProtectedRoute>}
       >
         <Route index element={<StudentHome />} />
+        <Route path="exams" element={<StudentExams />} />
+        <Route path="exams/:id/take" element={<TakeExam />} />
         <Route path="profile" element={<StudentProfile />} />
         <Route path=":section" element={<ComingSoon />} />
       </Route>
