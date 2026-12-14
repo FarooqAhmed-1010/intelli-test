@@ -520,3 +520,39 @@ body {
 .tl.focus .tl-footer { display: none; }
 .tl.focus .tl-content { width: 100%; max-width: 920px; margin: 0 auto; }
 .tl.focus .exam-bar { top: 0; }
+
+/* ---------- Exam phases, extend time, check papers ---------- */
+.phase-draft { background: #fff3e0; color: #e65100; }
+.phase-published { background: #e3f2fd; color: #0d47a1; }
+.phase-running { background: #fff8e1; color: #8a5a00; }
+.phase-closed { background: #eef2f7; color: #475569; }
+.phase-note { font-size: 12px; color: #6b7280; margin-top: 4px; }
+.tag-warn { background: #fff3e0; color: #b45309; }
+
+.check-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px;
+  background: linear-gradient(135deg, #8e68c0, #5b3d99); color: #fff; font-weight: 600;
+  font-size: 13px; text-decoration: none; box-shadow: 0 4px 12px rgba(91, 61, 153, 0.35);
+}
+.check-btn:hover { filter: brightness(1.08); }
+
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); z-index: 60;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.modal-box {
+  background: #fff; border-radius: 12px; padding: 24px; width: 100%; max-width: 460px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+}
+.modal-box h3 { color: #1f4e79; margin-bottom: 6px; }
+.modal-note { color: #6b7280; font-size: 14px; margin-bottom: 16px; }
+
+.mode-option {
+  display: flex; gap: 12px; align-items: flex-start; border: 2px solid #e5e7eb; border-radius: 10px;
+  padding: 12px 14px; margin-bottom: 10px; cursor: pointer;
+}
+.mode-option.chosen { border-color: #8e68c0; background: #faf7fd; }
+.mode-option input { margin-top: 4px; accent-color: #7a54ad; }
+.mode-option b { display: block; color: #111827; }
+.mode-option small { display: block; color: #6b7280; font-size: 12px; margin-top: 2px; }
+.mode-field { margin: -2px 0 12px 26px; }

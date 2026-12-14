@@ -5,14 +5,11 @@ const { verifyToken, allowRoles } = require('../middleware/auth');
 const router = express.Router();
 router.use(verifyToken, allowRoles('teacher'));
 
-// Question fields plus how many exams use the question
+// Question fields plus how many exams hold a copy of the question
 const COLUMNS = `q.id, q.type, q.descriptive_style, q.subject, q.question_text,
   q.option_a, q.option_b, q.option_c, q.option_d, q.correct_option,
   q.default_marks, q.created_at,
-  (SELECT COUNT(*) FROM exam_questions eq WHERE eq.question_id = q.id) AS used_in_exams,
-  (SELECT COUNT(*) FROM exam_questions eq
-     JOIN exams e ON e.id = eq.exam_id
-     WHERE eq.question_id = q.id AND e.status = 'published') AS used_in_published`;
+  (SELECT COUNT(*) FROM exam_questions eq WHERE eq.question_id = q.id) AS used_in_exams`;
 
 const handle = (fn) => async (req, res) => {
   try {
@@ -68,10 +65,11 @@ const values = (d) => [
   d.type, d.style, d.subject, d.text, ...d.options, d.correct, d.marks,
 ];
 
-// Find a question that belongs to the logged-in teacher
+// Find a question that belongs to the logged-in teacher (and is not deleted)
 async function getOwned(req) {
   const [rows] = await pool.query(
-    `SELECT ${COLUMNS} FROM questions q WHERE q.id = ? AND q.teacher_id = ?`,
+    `SELECT ${COLUMNS} FROM questions q
+     WHERE q.id = ? AND q.teacher_id = ? AND q.deleted_at IS NULL`,
     [req.params.id, req.user.id]
   );
   return rows[0] || null;
@@ -94,7 +92,7 @@ router.post('/', handle(async (req, res) => {
 
 // List the teacher's questions. Filters: ?type= ?style= ?subject= ?search=
 router.get('/', handle(async (req, res) => {
-  let sql = `SELECT ${COLUMNS} FROM questions q WHERE q.teacher_id = ?`;
+  let sql = `SELECT ${COLUMNS} FROM questions q WHERE q.teacher_id = ? AND q.deleted_at IS NULL`;
   const params = [req.user.id];
 
   if (['objective', 'descriptive'].includes(req.query.type)) {
@@ -122,7 +120,7 @@ router.get('/', handle(async (req, res) => {
 // The subjects the teacher has used (for the filter dropdown)
 router.get('/subjects', handle(async (req, res) => {
   const [rows] = await pool.query(
-    'SELECT DISTINCT subject FROM questions WHERE teacher_id = ? ORDER BY subject',
+    'SELECT DISTINCT subject FROM questions WHERE teacher_id = ? AND deleted_at IS NULL ORDER BY subject',
     [req.user.id]
   );
   res.json(rows.map((r) => r.subject));
@@ -135,15 +133,10 @@ router.get('/:id', handle(async (req, res) => {
   res.json(q);
 }));
 
-// Edit a question (blocked while a published exam uses it)
+// Edit a question in the bank. Exams that already hold a copy are not affected.
 router.put('/:id', handle(async (req, res) => {
   const q = await getOwned(req);
   if (!q) return res.status(404).json({ message: 'Question not found' });
-  if (Number(q.used_in_published) > 0) {
-    return res.status(409).json({
-      message: 'This question is used in a published exam. Unpublish that exam before editing it',
-    });
-  }
 
   const { error, data } = validate(req.body);
   if (error) return res.status(400).json({ message: error });
@@ -156,20 +149,23 @@ router.put('/:id', handle(async (req, res) => {
      WHERE id = ? AND teacher_id = ?`,
     [...values(data), req.params.id, req.user.id]
   );
-  res.json({ message: 'Question updated' });
+  res.json({ message: 'Question updated. Exams that already use it keep their own copy' });
 }));
 
-// Delete a question (blocked while any exam uses it)
+// Delete a question from the bank. If an exam holds a copy, the question is only hidden,
+// so the exam and the student papers stay complete.
 router.delete('/:id', handle(async (req, res) => {
   const q = await getOwned(req);
   if (!q) return res.status(404).json({ message: 'Question not found' });
-  if (Number(q.used_in_exams) > 0) {
-    return res.status(409).json({
-      message: `This question is used in ${q.used_in_exams} exam(s). Remove it from those exams before deleting it`,
-    });
-  }
 
-  await pool.query('DELETE FROM questions WHERE id = ? AND teacher_id = ?', [req.params.id, req.user.id]);
+  if (Number(q.used_in_exams) > 0) {
+    await pool.query(
+      'UPDATE questions SET deleted_at = ? WHERE id = ? AND teacher_id = ?',
+      [new Date(), req.params.id, req.user.id]
+    );
+  } else {
+    await pool.query('DELETE FROM questions WHERE id = ? AND teacher_id = ?', [req.params.id, req.user.id]);
+  }
   res.json({ message: 'Question deleted' });
 }));
 

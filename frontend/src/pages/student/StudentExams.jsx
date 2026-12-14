@@ -146,7 +146,7 @@ export default function StudentExams() {
                         </div>
                       )}
                       {state === 'submitted' && !e.graded && (
-                        <div className="result-line muted">Waiting for marks</div>
+                        <div className="result-line muted">Waiting for results</div>
                       )}
                     </td>
                     <td>

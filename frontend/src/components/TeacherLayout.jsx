@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, ClipboardList, FilePlus, BookOpen, Shuffle,
+  LayoutDashboard, ClipboardList, FilePlus, BookOpen,
   Eye, TrendingUp, MessageSquare, Users, User,
 } from 'lucide-react';
 import PortalLayout from './PortalLayout';
@@ -9,7 +9,6 @@ const NAV = [
   { to: '/teacher/exams', label: 'My Exams', icon: ClipboardList },
   { to: '/teacher/create-exam', label: 'Create Exam', icon: FilePlus },
   { to: '/teacher/question-bank', label: 'Question Bank', icon: BookOpen },
-  { to: '/teacher/randomization', label: 'Randomization', icon: Shuffle },
   { to: '/teacher/monitoring', label: 'Live Monitoring', icon: Eye },
   { to: '/teacher/results', label: 'Results', icon: TrendingUp },
   { to: '/teacher/feedback', label: 'Student Feedback', icon: MessageSquare },

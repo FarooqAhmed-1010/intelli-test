@@ -48,6 +48,10 @@ function App() {
         <Route path="create-exam" element={<ExamForm key="new" />} />
         <Route path="exams/:id/edit" element={<ExamForm key="edit" />} />
         <Route path="exams/:id/questions" element={<SelectQuestions />} />
+        <Route
+          path="exams/:id/submissions"
+          element={<div className="empty-box">The page for checking papers is built in the next step.</div>}
+        />
         <Route path="question-bank" element={<QuestionBank />} />
         <Route path="question-bank/new" element={<QuestionForm key="new" />} />
         <Route path="question-bank/:id/edit" element={<QuestionForm key="edit" />} />

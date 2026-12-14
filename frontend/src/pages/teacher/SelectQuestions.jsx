@@ -7,6 +7,14 @@ const STYLE_LABEL = { short: 'Short', long: 'Long', coding: 'Coding' };
 
 const shorten = (text, max = 160) => (text.length > max ? `${text.slice(0, max)}...` : text);
 
+const FIELDS = [
+  'type', 'descriptive_style', 'question_text',
+  'option_a', 'option_b', 'option_c', 'option_d', 'correct_option',
+];
+
+// True when the exam's copy is the same as the bank version
+const sameContent = (copy, bank) => FIELDS.every((k) => (copy[k] || null) === (bank[k] || null));
+
 export default function SelectQuestions() {
   const { id } = useParams();
   const { search } = useOutletContext();
@@ -14,8 +22,8 @@ export default function SelectQuestions() {
   const location = useLocation();
 
   const [exam, setExam] = useState(null);
-  const [bank, setBank] = useState([]);
-  const [selected, setSelected] = useState({}); // question id -> marks
+  const [items, setItems] = useState([]);
+  const [selected, setSelected] = useState({}); // bank question id -> marks
   const [filters, setFilters] = useState({ type: '', subject: '' });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -29,12 +37,29 @@ export default function SelectQuestions() {
       api.get('/questions'),
     ])
       .then(([examRes, chosenRes, bankRes]) => {
-        setExam(examRes.data);
-        setBank(bankRes.data);
-        const initial = {};
-        chosenRes.data.questions.forEach((q) => {
-          initial[q.question_id] = String(q.marks);
+        const chosen = chosenRes.data.questions; // the exam's own copies
+        const bank = bankRes.data;
+        const chosenById = new Map(chosen.map((c) => [c.question_id, c]));
+        const bankIds = new Set(bank.map((q) => q.id));
+
+        // For a question that is already in the exam, show the exam's copy, not the bank version
+        const list = bank.map((q) => {
+          const c = chosenById.get(q.id);
+          if (!c) return { ...q, inExam: false };
+          return { ...q, ...c, id: q.id, default_marks: q.default_marks, inExam: true, bankChanged: !sameContent(c, q) };
         });
+        // Copies whose bank question was deleted or hidden
+        chosen
+          .filter((c) => !bankIds.has(c.question_id))
+          .forEach((c) => list.push({ ...c, id: c.question_id, default_marks: c.marks, inExam: true, removedFromBank: true }));
+
+        const initial = {};
+        chosen.forEach((c) => {
+          initial[c.question_id] = String(c.marks);
+        });
+
+        setExam(examRes.data);
+        setItems(list);
         setSelected(initial);
       })
       .catch((err) => setError(err.response?.data?.message || 'Could not load the exam'))
@@ -45,10 +70,12 @@ export default function SelectQuestions() {
   if (!exam) return <div className="error">{error || 'Exam not found'}</div>;
 
   const locked = exam.status === 'published';
-  const subjects = [...new Set(bank.map((q) => q.subject))].sort();
+  // A published exam shows only its own questions
+  const base = locked ? items.filter((q) => q.inExam) : items;
+  const subjects = [...new Set(base.map((q) => q.subject))].sort();
 
   const text = search.trim().toLowerCase();
-  const shown = bank.filter(
+  const shown = base.filter(
     (q) =>
       (!filters.type || q.type === filters.type) &&
       (!filters.subject || q.subject === filters.subject) &&
@@ -141,9 +168,14 @@ export default function SelectQuestions() {
         <Link to="/teacher/exams" className="btn-secondary">Back to My Exams</Link>
       </div>
 
-      {locked && (
+      {locked ? (
         <div className="notice">
-          This exam is published. Unpublish it from My Exams to change its questions.
+          This exam is published, so its questions are fixed. They are the exam's own copies.
+        </div>
+      ) : (
+        <div className="notice">
+          Each question you tick is copied into this exam. Changing the question in the bank later does
+          not change the exam. To use a newer bank version, untick the question, save, then tick it again.
         </div>
       )}
       {message && <div className="success">{message}</div>}
@@ -161,7 +193,7 @@ export default function SelectQuestions() {
         </div>
       </div>
 
-      {bank.length === 0 ? (
+      {base.length === 0 ? (
         <div className="empty-box">
           Your question bank is empty.{' '}
           <Link to="/teacher/question-bank/new">Add your first question</Link>
@@ -218,6 +250,16 @@ export default function SelectQuestions() {
                         )}
                         <span>{q.subject}</span>
                         <span>Default marks: {q.default_marks}</span>
+                        {q.bankChanged && !locked && (
+                          <span className="tag tag-warn" title="The bank question was edited after it was added to this exam">
+                            Bank version changed
+                          </span>
+                        )}
+                        {q.removedFromBank && (
+                          <span className="tag tag-warn" title="This question was deleted from the bank. The exam keeps its copy.">
+                            Removed from bank
+                          </span>
+                        )}
                       </div>
                     </div>
 

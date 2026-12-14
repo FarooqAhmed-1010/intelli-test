@@ -15,7 +15,12 @@ const COLUMNS = `id, title, subject, description, program, semester,
   DATE_FORMAT(close_time, '%Y-%m-%dT%H:%i') AS close_time,
   duration_minutes, total_marks, passing_marks, negative_marking, status, created_at,
   (SELECT COUNT(*) FROM exam_questions eq WHERE eq.exam_id = exams.id) AS question_count,
-  (SELECT COALESCE(SUM(eq.marks), 0) FROM exam_questions eq WHERE eq.exam_id = exams.id) AS questions_marks`;
+  (SELECT COALESCE(SUM(eq.marks), 0) FROM exam_questions eq WHERE eq.exam_id = exams.id) AS questions_marks,
+  (SELECT COUNT(*) FROM student_papers sp WHERE sp.exam_id = exams.id) AS paper_count,
+  (SELECT COUNT(*) FROM student_papers sp
+    WHERE sp.exam_id = exams.id AND sp.status = 'submitted') AS submitted_count,
+  (SELECT COUNT(*) FROM student_papers sp
+    WHERE sp.exam_id = exams.id AND sp.graded_at IS NOT NULL) AS graded_count`;
 
 const handle = (fn) => async (req, res) => {
   try {
@@ -24,6 +29,16 @@ const handle = (fn) => async (req, res) => {
     res.status(500).json({ message: err.message });
   }
 };
+
+// draft | published (nobody opened it yet) | running (opened, before the closing time) | closed
+function withPhase(exam) {
+  let phase = 'draft';
+  if (exam.status === 'published') {
+    if (Number(exam.paper_count) === 0) phase = 'published';
+    else phase = new Date() >= new Date(exam.close_time) ? 'closed' : 'running';
+  }
+  return { ...exam, phase };
+}
 
 function validate(b) {
   const required = [
@@ -113,14 +128,14 @@ router.get('/', handle(async (req, res) => {
     `SELECT ${COLUMNS} FROM exams WHERE teacher_id = ? ORDER BY start_time DESC`,
     [req.user.id]
   );
-  res.json(rows);
+  res.json(rows.map(withPhase));
 }));
 
 // One exam
 router.get('/:id', handle(async (req, res) => {
   const exam = await getOwned(req);
   if (!exam) return res.status(404).json({ message: 'Exam not found' });
-  res.json(exam);
+  res.json(withPhase(exam));
 }));
 
 // Edit an exam (only while it is a draft)
@@ -199,16 +214,78 @@ router.patch('/:id/unpublish', handle(async (req, res) => {
   res.json({ message: 'Exam unpublished' });
 }));
 
-// The questions chosen for an exam, in order, with the marks each one carries
+// Give students more time. Possible only while the exam is running (published and not closed yet).
+// extra_minutes: added to the duration, the closing time and the deadline of every student who is still working.
+// close_time: optional new closing time, later than the current one.
+router.patch('/:id/extend', handle(async (req, res) => {
+  const exam = await getOwned(req);
+  if (!exam) return res.status(404).json({ message: 'Exam not found' });
+  if (exam.status !== 'published') {
+    return res.status(409).json({ message: 'Only a published exam can be extended' });
+  }
+  if (!exam.close_time || new Date() >= new Date(exam.close_time)) {
+    return res.status(409).json({ message: 'The exam is already closed, so its time cannot be extended' });
+  }
+
+  const raw = req.body.extra_minutes;
+  const extra = raw === undefined || raw === null || raw === '' ? 0 : Number(raw);
+  if (!Number.isInteger(extra) || extra < 0 || extra > 180) {
+    return res.status(400).json({ message: 'Extra minutes must be a whole number from 0 to 180' });
+  }
+  const requested = req.body.close_time ? String(req.body.close_time) : '';
+  if (extra === 0 && !requested) {
+    return res.status(400).json({ message: 'Enter the extra minutes or a new closing time' });
+  }
+
+  const duration = Number(exam.duration_minutes) + extra;
+  let close = new Date(exam.close_time).getTime() + extra * MINUTE;
+  if (requested) {
+    const wanted = Date.parse(requested);
+    if (Number.isNaN(wanted)) {
+      return res.status(400).json({ message: 'Enter a valid closing date and time' });
+    }
+    if (wanted <= close) {
+      return res.status(400).json({ message: 'The new closing time must be later than the current closing time' });
+    }
+    close = wanted;
+  }
+  const closeAt = new Date(close);
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.query(
+      'UPDATE exams SET duration_minutes = ?, close_time = ? WHERE id = ?',
+      [duration, closeAt, req.params.id]
+    );
+    // Students who are still working get their deadline worked out again
+    await conn.query(
+      `UPDATE student_papers
+       SET deadline = LEAST(DATE_ADD(created_at, INTERVAL ? MINUTE), ?)
+       WHERE exam_id = ? AND status = 'in_progress' AND deadline >= ?`,
+      [duration, closeAt, req.params.id, new Date(Date.now() - 10 * 1000)]
+    );
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+
+  res.json({ message: 'The exam time was extended' });
+}));
+
+// The questions of an exam: the exam's own copies, in order, with the marks each one carries
 router.get('/:id/questions', handle(async (req, res) => {
   const exam = await getOwned(req);
   if (!exam) return res.status(404).json({ message: 'Exam not found' });
 
   const [rows] = await pool.query(
-    `SELECT q.id AS question_id, q.type, q.descriptive_style, q.subject, q.question_text,
-            q.option_a, q.option_b, q.option_c, q.option_d, q.correct_option, eq.marks
+    `SELECT eq.id AS exam_question_id, eq.question_id, eq.type, eq.descriptive_style,
+            eq.subject, eq.question_text, eq.option_a, eq.option_b, eq.option_c, eq.option_d,
+            eq.correct_option, eq.marks
      FROM exam_questions eq
-     JOIN questions q ON q.id = eq.question_id
      WHERE eq.exam_id = ?
      ORDER BY eq.position, eq.id`,
     [req.params.id]
@@ -221,7 +298,9 @@ router.get('/:id/questions', handle(async (req, res) => {
   });
 }));
 
-// Save the whole selection for an exam in one go (replaces the old selection)
+// Save the whole selection for an exam in one go.
+// A question that is new to the exam is COPIED from the bank, so later changes in the bank never touch the exam.
+// A question that is already in the exam keeps its own copy and only gets its new marks and position.
 router.put('/:id/questions', handle(async (req, res) => {
   const exam = await getOwned(req);
   if (!exam) return res.status(404).json({ message: 'Exam not found' });
@@ -250,27 +329,61 @@ router.put('/:id/questions', handle(async (req, res) => {
     seen.add(questionId);
   }
 
-  if (list.length > 0) {
-    const ids = [...seen];
-    const [owned] = await pool.query(
-      'SELECT id FROM questions WHERE teacher_id = ? AND id IN (?)',
-      [req.user.id, ids]
-    );
-    if (owned.length !== ids.length) {
-      return res.status(400).json({ message: 'One or more questions were not found in your bank' });
-    }
-  }
-
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    await conn.query('DELETE FROM exam_questions WHERE exam_id = ?', [req.params.id]);
-    for (let i = 0; i < list.length; i++) {
+
+    const [existing] = await conn.query(
+      'SELECT id, question_id FROM exam_questions WHERE exam_id = ?',
+      [req.params.id]
+    );
+    const have = new Map(existing.map((r) => [r.question_id, r.id]));
+
+    // Questions new to this exam must be in the teacher's bank
+    const fresh = [...seen].filter((qid) => !have.has(qid));
+    if (fresh.length > 0) {
+      const [owned] = await conn.query(
+        'SELECT id FROM questions WHERE teacher_id = ? AND deleted_at IS NULL AND id IN (?)',
+        [req.user.id, fresh]
+      );
+      if (owned.length !== fresh.length) {
+        await conn.rollback();
+        return res.status(400).json({ message: 'One or more questions were not found in your bank' });
+      }
+    }
+
+    // Remove the questions that were unticked
+    if (seen.size === 0) {
+      await conn.query('DELETE FROM exam_questions WHERE exam_id = ?', [req.params.id]);
+    } else {
       await conn.query(
-        'INSERT INTO exam_questions (exam_id, question_id, marks, position) VALUES (?, ?, ?, ?)',
-        [req.params.id, Number(list[i].question_id), Number(list[i].marks), i + 1]
+        'DELETE FROM exam_questions WHERE exam_id = ? AND question_id NOT IN (?)',
+        [req.params.id, [...seen]]
       );
     }
+
+    for (let i = 0; i < list.length; i++) {
+      const questionId = Number(list[i].question_id);
+      const marks = Number(list[i].marks);
+      if (have.has(questionId)) {
+        await conn.query(
+          'UPDATE exam_questions SET marks = ?, position = ? WHERE id = ?',
+          [marks, i + 1, have.get(questionId)]
+        );
+      } else {
+        await conn.query(
+          `INSERT INTO exam_questions
+             (exam_id, question_id, type, descriptive_style, subject, question_text,
+              option_a, option_b, option_c, option_d, correct_option, marks, position)
+           SELECT ?, q.id, q.type, q.descriptive_style, q.subject, q.question_text,
+                  q.option_a, q.option_b, q.option_c, q.option_d, q.correct_option, ?, ?
+           FROM questions q
+           WHERE q.id = ? AND q.teacher_id = ?`,
+          [req.params.id, marks, i + 1, questionId, req.user.id]
+        );
+      }
+    }
+
     await conn.commit();
   } catch (err) {
     await conn.rollback();

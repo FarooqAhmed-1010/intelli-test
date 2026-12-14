@@ -149,9 +149,8 @@ function buildOrder(questions, seat) {
 // Creates the student's paper the first time they open the exam
 async function createPaper(exam, studentId) {
   const [questions] = await pool.query(
-    `SELECT q.id, q.type, q.descriptive_style, eq.marks
+    `SELECT eq.id AS exam_question_id, eq.question_id, eq.type, eq.descriptive_style, eq.marks
      FROM exam_questions eq
-     JOIN questions q ON q.id = eq.question_id
      WHERE eq.exam_id = ?
      ORDER BY eq.position, eq.id`,
     [exam.id]
@@ -184,9 +183,10 @@ async function createPaper(exam, studentId) {
       const q = ordered[i];
       const optionOrder = q.type === 'objective' ? shuffle(LETTERS).join('') : null;
       await conn.query(
-        `INSERT INTO student_paper_questions (paper_id, question_id, marks, position, option_order)
-         VALUES (?, ?, ?, ?, ?)`,
-        [paper.insertId, q.id, q.marks, i + 1, optionOrder]
+        `INSERT INTO student_paper_questions
+           (paper_id, question_id, exam_question_id, marks, position, option_order)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [paper.insertId, q.question_id, q.exam_question_id, q.marks, i + 1, optionOrder]
       );
     }
 
@@ -204,10 +204,10 @@ async function paperView(exam, paper) {
   const [rows] = await pool.query(
     `SELECT pq.id AS pq_id, pq.position, pq.marks, pq.option_order,
             pq.selected_option, pq.answer_text,
-            q.type, q.descriptive_style, q.question_text,
-            q.option_a, q.option_b, q.option_c, q.option_d
+            eq.type, eq.descriptive_style, eq.question_text,
+            eq.option_a, eq.option_b, eq.option_c, eq.option_d
      FROM student_paper_questions pq
-     JOIN questions q ON q.id = pq.question_id
+     JOIN exam_questions eq ON eq.id = pq.exam_question_id
      WHERE pq.paper_id = ?
      ORDER BY pq.position`,
     [paper.id]
@@ -253,9 +253,9 @@ async function saveAnswers(paperId, answers) {
   if (!Array.isArray(answers)) return 'Send the answers as a list';
 
   const [rows] = await pool.query(
-    `SELECT pq.id, q.type
+    `SELECT pq.id, eq.type
      FROM student_paper_questions pq
-     JOIN questions q ON q.id = pq.question_id
+     JOIN exam_questions eq ON eq.id = pq.exam_question_id
      WHERE pq.paper_id = ?`,
     [paperId]
   );

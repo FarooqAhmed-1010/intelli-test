@@ -51,7 +51,11 @@ export default function QuestionBank() {
   };
 
   const remove = async (q) => {
-    if (!window.confirm('Delete this question? This cannot be undone.')) return;
+    const used = Number(q.used_in_exams);
+    const note = used > 0
+      ? `\n\n${used} exam(s) hold a copy of this question. They keep it, and nothing changes for them.`
+      : '';
+    if (!window.confirm(`Delete this question from the bank?${note}`)) return;
     setError('');
     setMessage('');
     try {
@@ -126,14 +130,13 @@ export default function QuestionBank() {
                 <th>Type</th>
                 <th>Subject</th>
                 <th>Marks</th>
-                <th>Used in</th>
+                <th>Copied into</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
               {shown.map((q, i) => {
-                const usedInPublished = Number(q.used_in_published) > 0;
-                const usedInExams = Number(q.used_in_exams);
+                const used = Number(q.used_in_exams);
                 return (
                   <tr key={q.id}>
                     <td>{i + 1}</td>
@@ -146,28 +149,13 @@ export default function QuestionBank() {
                     </td>
                     <td>{q.subject}</td>
                     <td>{q.default_marks}</td>
-                    <td>{usedInExams === 0 ? '-' : `${usedInExams} exam(s)`}</td>
+                    <td>{used === 0 ? '-' : `${used} exam(s)`}</td>
                     <td>
                       <div className="row-actions">
-                        {usedInPublished ? (
-                          <button
-                            className="icon-btn"
-                            disabled
-                            title="Used in a published exam. Unpublish that exam first."
-                          >
-                            <Pencil size={14} /> Edit
-                          </button>
-                        ) : (
-                          <Link to={`/teacher/question-bank/${q.id}/edit`} className="icon-btn">
-                            <Pencil size={14} /> Edit
-                          </Link>
-                        )}
-                        <button
-                          className="icon-btn danger"
-                          disabled={usedInExams > 0}
-                          title={usedInExams > 0 ? 'Remove it from its exams first' : ''}
-                          onClick={() => remove(q)}
-                        >
+                        <Link to={`/teacher/question-bank/${q.id}/edit`} className="icon-btn">
+                          <Pencil size={14} /> Edit
+                        </Link>
+                        <button className="icon-btn danger" onClick={() => remove(q)}>
                           <Trash2 size={14} /> Delete
                         </button>
                       </div>
