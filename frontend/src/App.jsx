@@ -11,6 +11,8 @@ import TeacherHome from './pages/teacher/TeacherHome';
 import MyExams from './pages/teacher/MyExams';
 import ExamForm from './pages/teacher/ExamForm';
 import SelectQuestions from './pages/teacher/SelectQuestions';
+import Submissions from './pages/teacher/Submissions';
+import MarkPaper from './pages/teacher/MarkPaper';
 import QuestionBank from './pages/teacher/QuestionBank';
 import QuestionForm from './pages/teacher/QuestionForm';
 import ComingSoon from './pages/teacher/ComingSoon';
@@ -48,10 +50,8 @@ function App() {
         <Route path="create-exam" element={<ExamForm key="new" />} />
         <Route path="exams/:id/edit" element={<ExamForm key="edit" />} />
         <Route path="exams/:id/questions" element={<SelectQuestions />} />
-        <Route
-          path="exams/:id/submissions"
-          element={<div className="empty-box">The page for checking papers is built in the next step.</div>}
-        />
+        <Route path="exams/:id/submissions" element={<Submissions />} />
+        <Route path="exams/:id/submissions/:paperId" element={<MarkPaper />} />
         <Route path="question-bank" element={<QuestionBank />} />
         <Route path="question-bank/new" element={<QuestionForm key="new" />} />
         <Route path="question-bank/:id/edit" element={<QuestionForm key="edit" />} />

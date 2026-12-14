@@ -11,6 +11,7 @@ app.use('/api/admin', require('./routes/admin'));
 app.use('/api/exams', require('./routes/exams'));
 app.use('/api/questions', require('./routes/questions'));
 app.use('/api/student', require('./routes/student'));
+app.use('/api/submissions', require('./routes/submissions'));
 
 app.get('/api/health', async (req, res) => {
   try {

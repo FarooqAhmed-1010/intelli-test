@@ -556,3 +556,66 @@ body {
 .mode-option b { display: block; color: #111827; }
 .mode-option small { display: block; color: #6b7280; font-size: 12px; margin-top: 2px; }
 .mode-field { margin: -2px 0 12px 26px; }
+
+/* ---------- Check papers and marking ---------- */
+.sub-not_attempted { background: #fdecea; color: #b71c1c; }
+.sub-working { background: #fff8e1; color: #8a5a00; }
+.sub-pending { background: #fff3e0; color: #e65100; }
+.sub-marked { background: #e8f5e9; color: #1b5e20; }
+.result-pass { background: #e8f5e9; color: #1b5e20; }
+.result-fail { background: #fdecea; color: #b71c1c; }
+
+.progress-card { background: #fff; border-radius: 12px; padding: 16px 20px; margin-bottom: 18px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05); }
+.progress-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 14px; color: #4b5563; margin-bottom: 8px; }
+.progress-track { height: 10px; background: #e5e7eb; border-radius: 99px; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, #8e68c0, #5b3d99); border-radius: 99px; transition: width 0.3s; }
+
+.page-nav { display: flex; gap: 8px; flex-wrap: wrap; }
+.page-nav .btn-secondary { padding: 8px 14px; font-size: 14px; gap: 4px; }
+
+.mark-bar {
+  position: sticky; top: 64px; z-index: 15; display: flex; align-items: center; gap: 22px; flex-wrap: wrap;
+  padding: 12px 18px; border-radius: 10px; margin-bottom: 18px; border: 1px solid;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+}
+.mark-bar.ok { background: #e8f5e9; border-color: #a5d6a7; }
+.mark-bar.warn { background: #fff8e1; border-color: #ffe082; }
+.mark-total { font-size: 22px; color: #1f2937; }
+.mark-total span, .mark-result span { font-size: 13px; color: #6b7280; font-weight: 400; }
+.mark-result { font-weight: 700; font-size: 18px; }
+.mark-result.pass { color: #1b5e20; }
+.mark-result.fail { color: #b71c1c; }
+.mark-status { font-size: 13px; color: #6b7280; }
+.mark-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mark-actions .exam-submit { padding: 9px 16px; }
+
+.ans-option {
+  display: flex; align-items: center; gap: 12px; border: 2px solid #e5e7eb;
+  border-radius: 10px; padding: 10px 14px;
+}
+.ans-option.chosen { border-color: #90a4c8; background: #f1f5fb; }
+.ans-option.correct { border-color: #66bb6a; background: #edf7ee; }
+.ans-option.wrong { border-color: #ef9a9a; background: #fdf0f0; }
+.ans-text { flex: 1; }
+.ans-badge { font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 99px; background: #e3eaf6; color: #2c4a7c; white-space: nowrap; }
+.ans-badge.good { background: #d7efd9; color: #1b5e20; }
+.verdict { font-size: 13px; font-weight: 700; margin-top: 2px; }
+.verdict.ok { color: #1b5e20; }
+.verdict.bad { color: #b71c1c; }
+.verdict.none { color: #6b7280; }
+
+.ans-box {
+  white-space: pre-wrap; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+  padding: 12px; font-size: 15px; line-height: 1.5; color: #111827; min-height: 48px;
+}
+.ans-box.code { font-family: Consolas, 'Courier New', monospace; font-size: 14px; }
+
+.mark-row {
+  display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+  margin-top: 14px; padding-top: 12px; border-top: 1px dashed #e5e7eb;
+}
+.mark-row label { font-size: 14px; font-weight: 600; color: #5b3d99; }
+.mark-row input {
+  width: 100px; padding: 8px 10px; border: 2px solid #cbd5e1; border-radius: 8px; font-size: 16px;
+}
+.mark-row input:focus { outline: none; border-color: #8e68c0; }
